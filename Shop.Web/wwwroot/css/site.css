@@ -1,0 +1,216 @@
+﻿// ============================================================
+// AJAX ДЛЯ КОРЗИНЫ
+// ============================================================
+function addToCart(productId, buttonElement) {
+    const token = document.querySelector('input[name="__RequestVerificationToken"]');
+    const formData = new FormData();
+    formData .append('productId', productId);
+    formData .append('quantity', 1);
+
+    fetch('/Cart/AddToCartAjax', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'RequestVerificationToken': token ? token.value : ''
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message, 'success');
+            updateCartCounter(data.cartCount);
+            updateCartLink(data.cartCount);
+        } else {
+            showNotification(data.message, 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Ошибка при добавлении в корзину', 'error');
+    });
+}
+
+// ============================================================
+// AJAX ДЛЯ ИЗБРАННОГО
+// ============================================================
+function toggleFavorite(productId, buttonElement) {
+    const token = document.querySelector('input[name="__RequestVerificationToken"]');
+    const formData = new FormData();
+    formData .append('productId', productId);
+
+    fetch('/Favorites/ToggleAjax', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'RequestVerificationToken': token ? token.value : ''
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.isFavorite) {
+                buttonElement.textContent = '❤️ В избранном';
+                buttonElement.style.background = '#dc3545';
+                buttonElement.style.color = '#fff';
+                buttonElement.style.border = 'none';
+            } else {
+                buttonElement.textContent = '❤️ В избранное';
+                buttonElement.style.background = 'transparent';
+                buttonElement.style.color = '#dc3545';
+                buttonElement.style.border = '2px solid #dc3545';
+            }
+            
+            showNotification(data.message, 'success');
+            updateFavoritesCounter(data.favoritesCount);
+        } else {
+            showNotification(data.message, 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Ошибка при обновлении избранного', 'error');
+    });
+}
+
+// ============================================================
+// ОБНОВЛЕНИЕ СЧЁТЧИКОВ
+// ============================================================
+function updateCartCounter(count) {
+    const cartBadge = document.querySelector('.cart-badge');
+
+    if (cartBadge) {
+        if (count > 0) {
+            cartBadge .textContent = count;
+            cartBadge .style.display = 'inline';
+        }
+
+        else {
+            cartBadge .style.display = 'none';
+        }
+    }
+}
+
+function updateCartLink(count) {
+    const cartLink = document.querySelector('a[href="/Cart"]');
+
+    if (cartLink) {
+        const textSpan = cartLink.querySelector('.cart-text');
+
+        if (textSpan) {
+            if (count > 0) {
+                textSpan.textContent = `Корзина (${count})`;
+            }
+
+            else {
+                textSpan .textContent = 'Корзина';
+            }
+        }
+    }
+}
+
+function updateFavoritesCounter(count) {
+    const favBadge = document.querySelector('.favorites-badge');
+
+    if (favBadge) {
+        if (count > 0) {
+            favBadge .textContent = count;
+            favBadge .style.display = 'inline';
+        }
+
+        else {
+            favBadge .style.display = 'none';
+        }
+    }
+}
+
+// ============================================================
+// УВЕДОМЛЕНИЯ
+// ============================================================
+function showNotification(message, type) {
+    const notification = document.createElement('div');
+    notification .style.cssText = ` position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 15px 25px;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: 500;
+    z-index: 9999;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    animation: slideInRight 0.3s ease;
+    max-width: 350px;
+    `;
+
+    if (type === 'success') {
+        notification .style.background = '#28a745';
+    }
+
+    else if (type === 'error') {
+        notification .style.background = '#dc3545';
+    }
+
+    else {
+        notification .style.background = '#2c3e7a';
+    }
+
+    notification .textContent = message;
+    document .body.appendChild(notification);
+
+    setTimeout(() => {
+        notification.style.animation = 'slideOutRight 0.3s ease';
+        setTimeout(() => {
+            notification.remove();
+        }, 300);
+    }, 3000);
+}
+
+// ============================================================
+// CSS-АНИМАЦИИ ДЛЯ УВЕДОМЛЕНИЙ
+// ============================================================
+(function addStyles() {
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes slideOutRight {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+})();
+
+// ============================================================
+// ОБРАБОТЧИКИ СОБЫТИЙ (ПРИ ЗАГРУЗКЕ СТРАНИЦЫ)
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+    // Кнопки "В корзину"
+    document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const productId = this.dataset.productId;
+            addToCart(productId, this);
+        });
+    });
+    
+    // Кнопки "В избранное"
+    document.querySelectorAll('.toggle-favorite-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const productId = this.dataset.productId;
+            toggleFavorite(productId, this);
+        });
+    });
+});

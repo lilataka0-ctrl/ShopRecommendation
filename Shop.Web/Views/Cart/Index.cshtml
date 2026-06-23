@@ -1,0 +1,136 @@
+﻿@model Shop.Data.Models.Cart
+@using System.Security.Claims
+@using Shop.Data.Models
+@using Shop.Web.Services
+@inject RecommendationService _recommendationService
+
+@{
+    ViewData["Title"] = "Корзина";
+
+    var companionProducts = new List<Product>();
+    if (User?.Identity?.IsAuthenticated == true)
+    {
+        try
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+            companionProducts = await _recommendationService.GetCompanionProductsAsync(userId, 4);
+        }
+        catch { }
+    }
+
+    var categoryColors = new Dictionary<string, string>
+    {
+        { "Смартфоны", "#0078D4" },
+        { "Ноутбуки", "#7B3FAF" },
+        { "Аудио", "#FF6B00" },
+        { "Компьютерные аксессуары", "#28A745" },
+        { "Книги", "#DC3545" },
+        { "Одежда", "#E83E8C" },
+        { "Обувь", "#8B5A2B" },
+        { "Домашняя техника", "#17A2B8" },
+        { "Гаджеты", "#FFC107" },
+        { "Мониторы", "#6C757D" },
+        { "Планшеты", "#20C997" },
+        { "Сетевое оборудование", "#6610F2" },
+        { "Хранение данных", "#004085" }
+    };
+
+    string GetCategoryColor(string category)
+    {
+        return categoryColors.TryGetValue(category, out var color) ? color : "#6C757D";
+    }
+}
+
+@if (TempData["Success"] != null)
+{
+    <div style="background: #d4edda; border: 1px solid #c3e6cb; border-radius: 8px; color: #155724; padding: 1rem; margin-bottom: 1rem;">
+        @TempData["Success"]
+    </div>
+}
+
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e9ecef;">
+    <h1 style="color: #2c3e7a; font-weight: 700; margin: 0;">🛒 Корзина</h1>
+    <a href="/Products" style="border: 1px solid #ced4da; color: #6c757d; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">📦 Продолжить покупки</a>
+</div>
+
+@if (Model?.CartItems == null || !Model.CartItems.Any())
+{
+    <div style="background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 8px; color: #0c5460; padding: 3rem; text-align: center;">
+        <h4>📭 Корзина пуста</h4>
+        <p>Добавьте товары из каталога.</p>
+        <a href="/Products" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none; display: inline-block; margin-top: 0.5rem;">Перейти в каталог</a>
+    </div>
+}
+else
+{
+    <div style="background: #ffffff; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden;">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead style="background: #f8f9fa; color: #2c3e7a;">
+                <tr>
+                    <th style="padding: 0.75rem 1rem; text-align: left;">Товар</th>
+                    <th style="padding: 0.75rem 1rem; text-align: left;">Цена</th>
+                    <th style="padding: 0.75rem 1rem; text-align: left;">Количество</th>
+                    <th style="padding: 0.75rem 1rem; text-align: left;">Сумма</th>
+                    <th style="padding: 0.75rem 1rem; text-align: left;">Действие</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.CartItems)
+                {
+                    <tr style="border-bottom: 1px solid #e9ecef;">
+                        <td style="padding: 0.75rem 1rem;"><strong>@item.Product?.Name</strong></td>
+                        <td style="padding: 0.75rem 1rem;">@item.Product?.Price.ToString("C")</td>
+                        <td style="padding: 0.75rem 1rem;">@item.Quantity</td>
+                        <td style="padding: 0.75rem 1rem;">@(item.Product?.Price * item.Quantity).ToString("C")</td>
+                        <td style="padding: 0.75rem 1rem;">
+                            <form action="/Cart/RemoveFromCart" method="post" style="display: inline;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <button type="submit" style="background: #dc3545; border: none; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-weight: 500; cursor: pointer;">🗑️ Удалить</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot style="background: #f8f9fa; font-weight: 600;">
+                <tr>
+                    <th colspan="3" style="padding: 0.75rem 1rem; text-align: right;">Итого:</th>
+                    <th style="padding: 0.75rem 1rem;">@ViewBag.Total.ToString("C")</th>
+                    <th style="padding: 0.75rem 1rem;"></th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+        <form action="/Cart/ClearCart" method="post">
+            @Html.AntiForgeryToken()
+            <button type="submit" style="background: #dc3545; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; cursor: pointer;">🗑️ Очистить корзину</button>
+        </form>
+    </div>
+}
+
+<!-- КОМПАНЬОНЫ -->
+@if (companionProducts.Any())
+{
+    <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 2px solid #e9ecef;">
+        <h3 style="color: #2c3e7a; font-weight: 600; margin-bottom: 1rem;">🔄 С этим часто покупают</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+            @foreach (var product in companionProducts)
+            {
+                var color = GetCategoryColor(product.Category);
+
+                <div style="flex: 1 1 calc(25% - 1rem); min-width: 150px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff; border-left: 6px solid @color;">
+                    <div style="height: 80px; background: @color; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 1.2rem; color: #ffffff; font-weight: 600; opacity: 0.9;">@product.Category</span>
+                    </div>
+                    <div style="padding: 0.75rem;">
+                        <h6 style="font-weight: 600; color: #2c3e7a; margin-bottom: 0.25rem; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@product.Name</h6>
+                        <p style="font-weight: 600; color: #2c3e7a; margin: 0; font-size: 0.85rem;">@product.Price.ToString("C")</p>
+                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" style="display: inline-block; margin-top: 0.25rem; background: #2c3e7a; color: #fff; border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.7rem; text-decoration: none;">Подробнее</a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}

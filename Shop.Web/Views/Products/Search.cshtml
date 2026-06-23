@@ -1,0 +1,294 @@
+﻿@model IEnumerable<Shop.Data.Models.Product>
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
+@using Shop.Web.Services
+@inject SignInManager<Shop.Data.Models.User> SignInManager
+@inject IServiceProvider ServiceProvider
+
+@{
+    ViewData["Title"] = $"Результаты поиска: '{ViewBag.Query}'";
+
+    int cartCount = 0;
+    if (User?.Identity?.IsAuthenticated == true)
+    {
+        try
+        {
+            var cartService = ServiceProvider.GetService<CartService>();
+            if (cartService != null)
+            {
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+                cartCount = await cartService.GetCartItemsCountAsync(userId);
+            }
+        }
+        catch { }
+    }
+
+    var categoryColors = new Dictionary<string, string>
+    {
+        { "Смартфоны", "#0078D4" },
+        { "Ноутбуки", "#7B3FAF" },
+        { "Аудио", "#FF6B00" },
+        { "Компьютерные аксессуары", "#28A745" },
+        { "Книги", "#DC3545" },
+        { "Одежда", "#E83E8C" },
+        { "Обувь", "#8B5A2B" },
+        { "Домашняя техника", "#17A2B8" },
+        { "Гаджеты", "#FFC107" },
+        { "Мониторы", "#6C757D" },
+        { "Планшеты", "#20C997" },
+        { "Сетевое оборудование", "#6610F2" },
+        { "Хранение данных", "#004085" }
+    };
+
+    string GetCategoryColor(string category)
+    {
+        return categoryColors.TryGetValue(category, out var color) ? color : "#6C757D";
+    }
+}
+
+@Html.AntiForgeryToken()
+
+<div id="notification-container" style="position: fixed; top: 20px; right: 20px; z-index: 9999;"></div>
+
+<!-- ЗАГОЛОВОК -->
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e9ecef;">
+    <div>
+        <h1 style="color: #2c3e7a; font-weight: 700; margin: 0;">🔍 Результаты поиска</h1>
+        @if (!string.IsNullOrEmpty(ViewBag.Query))
+        {
+            <p style="color: #6c757d; margin: 0; font-size: 0.9rem;">
+                По запросу: <strong>"@ViewBag.Query"</strong>
+                @if (ViewBag.ResultCount != null)
+                {
+                    <span> — найдено @ViewBag.ResultCount товаров</span>
+                }
+            </p>
+        }
+    </div>
+    <div>
+        <a href="/" style="border: 1px solid #ced4da; color: #6c757d; background: transparent; border-radius: 8px; padding: 0.3rem 0.8rem; font-weight: 500; text-decoration: none; font-size: 0.9rem; margin-right: 0.5rem;">🏠 На главную</a>
+        <a href="/Products" style="border: 1px solid #ced4da; color: #6c757d; background: transparent; border-radius: 8px; padding: 0.3rem 0.8rem; font-weight: 500; text-decoration: none; font-size: 0.9rem; margin-right: 0.5rem;">📦 Весь каталог</a>
+        <a href="/Cart" style="background: #28a745; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;" id="cart-link">
+            🛒 Корзина @(cartCount > 0 ? $"({cartCount})" : "")
+        </a>
+    </div>
+</div>
+
+<!-- ТОВАРЫ -->
+@if (!Model.Any())
+{
+    <div style="background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 8px; color: #0c5460; padding: 3rem; text-align: center;">
+        <h4>😕 Товары не найдены</h4>
+        <p>Попробуйте изменить запрос или перейдите в каталог.</p>
+        <a href="/Products" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none; display: inline-block; margin-top: 0.5rem;">Перейти в каталог</a>
+    </div>
+}
+else
+{
+    <div style="display: flex; flex-wrap: wrap; gap: 1.5rem;" id="products-container">
+        @foreach (var product in Model)
+        {
+            var color = GetCategoryColor(product.Category);
+
+            <div class="product-card" style="flex: 1 1 calc(33.333% - 1rem); min-width: 250px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff; transition: all 0.25s ease; border-left: 6px solid @color;" data-product-id="@product.Id">
+                <div style="height: 120px; background: @color; display: flex; align-items: center; justify-content: center;">
+                    <span style="font-size: 2rem; color: #ffffff; font-weight: 600; opacity: 0.9;">@product.Category</span>
+                </div>
+                <div style="padding: 1.25rem;">
+                    <h5 style="font-weight: 600; color: #2c3e7a; font-size: 1.1rem; margin-bottom: 0.5rem;">@product.Name</h5>
+                    <span style="background: @color; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500;">@product.Category</span>
+                    <p style="margin-top: 0.5rem; color: #6c757d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@product.Description</p>
+                    <p style="font-size: 1.5rem; font-weight: 600; color: #2c3e7a;">@product.Price.ToString("C")</p>
+                    <div>
+                        <span style="background: #ffc107; color: #212529; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500;">⭐ @product.AverageRating.ToString("F1")</span>
+                        <span style="background: #17a2b8; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500; margin-left: 0.25rem;">📦 @product.PurchaseCount покупок</span>
+                    </div>
+                </div>
+                <div style="background: #ffffff; border-top: 1px solid #e9ecef; padding: 1rem;">
+                    <div style="display: grid; gap: 0.5rem;">
+                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-align: center; text-decoration: none;">Подробнее →</a>
+                        @if (User?.Identity?.IsAuthenticated == true)
+                        {
+                            <button type="button" class="add-to-cart-btn" data-product-id="@product.Id"
+                                    style="background: #28a745; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; cursor: pointer; width: 100%;">
+                                🛒 В корзину
+                            </button>
+                            <button type="button" class="toggle-favorite-btn" data-product-id="@product.Id"
+                                    style="border: 2px solid #dc3545; color: #dc3545; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; cursor: pointer; width: 100%;">
+                                ❤️ В избранное
+                            </button>
+                        }
+                        else
+                        {
+                            <a href="/Identity/Account/Login" style="border: 1px solid #ced4da; color: #6c757d; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-align: center; text-decoration: none;">🔑 Войдите</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<script>
+    // ===== ТОТ ЖЕ AJAX-КОД, ЧТО В INDEX.CSHMTL =====
+    function getToken() {
+        return document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    }
+
+    function showNotification(message, type) {
+        const container = document.getElementById('notification-container');
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+                padding: 12px 20px;
+                border-radius: 8px;
+                color: #fff;
+                font-weight: 500;
+                margin-bottom: 10px;
+                box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+                animation: slideInRight 0.3s ease;
+                max-width: 350px;
+            `;
+
+        if (type === 'success') {
+            notification.style.background = '#28a745';
+        } else if (type === 'error') {
+            notification.style.background = '#dc3545';
+        } else {
+            notification.style.background = '#2c3e7a';
+        }
+
+        notification.textContent = message;
+        container.appendChild(notification);
+
+        setTimeout(() => {
+            notification.style.animation = 'slideOutRight 0.3s ease';
+            setTimeout(() => {
+                notification.remove();
+            }, 300);
+        }, 3000);
+    }
+
+    function addToCart(productId, buttonElement) {
+        const formData = new FormData();
+        formData.append('productId', productId);
+        formData.append('quantity', 1);
+
+        fetch('/Cart/AddToCartAjax', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'RequestVerificationToken': getToken()
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification(data.message, 'success');
+                    updateCartCounter(data.cartCount);
+                    buttonElement.textContent = '✅ В корзине';
+                    buttonElement.style.background = '#6c757d';
+                    buttonElement.style.cursor = 'default';
+                } else {
+                    showNotification(data.message, 'error');
+                }
+            })
+            .catch(() => {
+                showNotification('Ошибка при добавлении в корзину', 'error');
+            });
+    }
+
+    function toggleFavorite(productId, buttonElement) {
+        const formData = new FormData();
+        formData.append('productId', productId);
+
+        fetch('/Favorites/ToggleAjax', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'RequestVerificationToken': getToken()
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    if (data.isFavorite) {
+                        buttonElement.textContent = '❤️ В избранном';
+                        buttonElement.style.background = '#dc3545';
+                        buttonElement.style.color = '#fff';
+                        buttonElement.style.border = 'none';
+                    } else {
+                        buttonElement.textContent = '❤️ В избранное';
+                        buttonElement.style.background = 'transparent';
+                        buttonElement.style.color = '#dc3545';
+                        buttonElement.style.border = '2px solid #dc3545';
+                    }
+                    showNotification(data.message, 'success');
+                    updateFavoritesCounter(data.favoritesCount);
+                } else {
+                    showNotification(data.message, 'error');
+                }
+            })
+            .catch(() => {
+                showNotification('Ошибка при обновлении избранного', 'error');
+            });
+    }
+
+    function updateCartCounter(count) {
+        const cartLink = document.getElementById('cart-link');
+        if (cartLink) {
+            if (count > 0) {
+                cartLink.textContent = `🛒 Корзина (${count})`;
+            } else {
+                cartLink.textContent = '🛒 Корзина';
+            }
+        }
+    }
+
+    function updateFavoritesCounter(count) {
+        const favLink = document.querySelector('a[href="/Favorites"]');
+        if (favLink) {
+            const badge = favLink.querySelector('.favorites-badge');
+            if (badge) {
+                if (count > 0) {
+                    badge.textContent = count;
+                    badge.style.display = 'inline';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        }
+    }
+
+    (function addStyles() {
+        const style = document.createElement('style');
+        style.textContent = `
+                @@keyframes slideInRight {
+                    from { transform: translateX(100%); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
+                }
+                @@keyframes slideOutRight {
+                    from { transform: translateX(0); opacity: 1; }
+                    to { transform: translateX(100%); opacity: 0; }
+                }
+            `;
+        document.head.appendChild(style);
+    })();
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.add-to-cart-btn').forEach(button => {
+            button.addEventListener('click', function (e) {
+                e.preventDefault();
+                const productId = this.dataset.productId;
+                addToCart(productId, this);
+            });
+        });
+
+        document.querySelectorAll('.toggle-favorite-btn').forEach(button => {
+            button.addEventListener('click', function (e) {
+                e.preventDefault();
+                const productId = this.dataset.productId;
+                toggleFavorite(productId, this);
+            });
+        });
+    });
+</script>

@@ -1,0 +1,147 @@
+﻿@model Shop.Data.Models.Product
+@using Microsoft.AspNetCore.Identity
+@using Shop.Web.Services
+@inject RecommendationService _recommendationService
+
+@{
+    ViewData["Title"] = Model.Name;
+    var similarProducts = await _recommendationService.GetSimilarProductsAsync(Model.Id, 4);
+
+    var categoryColors = new Dictionary<string, string>
+    {
+        { "Смартфоны", "#0078D4" },
+        { "Ноутбуки", "#7B3FAF" },
+        { "Аудио", "#FF6B00" },
+        { "Компьютерные аксессуары", "#28A745" },
+        { "Книги", "#DC3545" },
+        { "Одежда", "#E83E8C" },
+        { "Обувь", "#8B5A2B" },
+        { "Домашняя техника", "#17A2B8" },
+        { "Гаджеты", "#FFC107" },
+        { "Мониторы", "#6C757D" },
+        { "Планшеты", "#20C997" },
+        { "Сетевое оборудование", "#6610F2" },
+        { "Хранение данных", "#004085" }
+    };
+
+    string GetCategoryColor(string category)
+    {
+        return categoryColors.TryGetValue(category, out var color) ? color : "#6C757D";
+    }
+}
+
+<div style="max-width: 1200px; margin: 0 auto; padding: 1rem;">
+    <!-- ХЛЕБНЫЕ КРОШКИ -->
+    <div style="margin-bottom: 1.5rem;">
+        <a href="/" style="color: #2c3e7a; text-decoration: none;">Главная</a>
+        <span style="color: #6c757d;"> / </span>
+        <a href="/Products" style="color: #2c3e7a; text-decoration: none;">Каталог</a>
+        <span style="color: #6c757d;"> / </span>
+        <span style="color: #6c757d;">@Model.Name</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 2rem;">
+        <!-- ЦВЕТНОЙ БЛОК (ВМЕСТО КАРТИНКИ) -->
+        <div style="flex: 1 1 40%; min-width: 280px;">
+            @{
+                var color = GetCategoryColor(Model.Category);
+            }
+            <div style="background: @color; border-radius: 12px; border: 1px solid #e9ecef; overflow: hidden; height: 400px; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                <span style="font-size: 4rem; color: #ffffff; font-weight: 700; opacity: 0.3;">@Model.Category</span>
+                <span style="color: #ffffff; font-weight: 500; opacity: 0.7; margin-top: 0.5rem; letter-spacing: 2px;">КАТЕГОРИЯ</span>
+            </div>
+        </div>
+
+        <!-- ИНФОРМАЦИЯ О ТОВАРЕ -->
+        <div style="flex: 1 1 50%; min-width: 280px;">
+            <h1 style="color: #2c3e7a; font-weight: 700; margin-bottom: 0.5rem;">@Model.Name</h1>
+            <div style="margin-bottom: 1rem;">
+                <span style="background: @color; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.8rem; font-weight: 500;">@Model.Category</span>
+            </div>
+
+            <div style="margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.1rem;">
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        if (i <= Math.Round(Model.AverageRating))
+                        {
+                            <span style="color: #ffc107; font-size: 1.8rem;">★</span>
+                        }
+                        else
+                        {
+                            <span style="color: #e9ecef; font-size: 1.8rem;">★</span>
+                        }
+                    }
+                </div>
+                <span style="font-weight: 700; color: #2c3e7a; font-size: 1.5rem;">@Model.AverageRating.ToString("F1")</span>
+                <span style="color: #6c757d; font-size: 0.9rem;">(@Model.PurchaseCount оценок)</span>
+            </div>
+
+            <p style="font-size: 2rem; font-weight: 700; color: #2c3e7a; margin-bottom: 1rem;">@Model.Price.ToString("C")</p>
+
+            <div style="background: #f8f9fa; border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; border: 1px solid #e9ecef;">
+                <h5 style="color: #2c3e7a; margin-bottom: 0.5rem;">Описание</h5>
+                <p style="color: #6c757d; margin: 0;">@Model.Description</p>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                @if (User?.Identity?.IsAuthenticated == true)
+                {
+                    <form action="/Cart/AddToCart" method="post" style="flex: 1;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.Id" />
+                        <input type="hidden" name="quantity" value="1" />
+                        <button type="submit" style="background: #28a745; border: none; color: #fff; border-radius: 8px; padding: 0.75rem 1.5rem; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem;">🛒 Добавить в корзину</button>
+                    </form>
+                    <form action="/Favorites/Toggle" method="post" style="flex: 1;">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="productId" value="@Model.Id" />
+                        <button type="submit" style="border: 2px solid #dc3545; color: #dc3545; background: transparent; border-radius: 8px; padding: 0.75rem 1.5rem; font-weight: 600; cursor: pointer; width: 100%; font-size: 1rem;">❤️ В избранное</button>
+                    </form>
+                }
+                else
+                {
+                    <a href="/Identity/Account/Login" style="background: #6c757d; color: #fff; border-radius: 8px; padding: 0.75rem 1.5rem; font-weight: 600; text-decoration: none; text-align: center; flex: 1;">🔑 Войдите, чтобы купить</a>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- БЛОК "С ЭТИМ ТАКЖЕ ПОКУПАЮТ" -->
+    @if (similarProducts.Any())
+    {
+        <div style="margin-top: 3rem; padding-top: 1.5rem; border-top: 2px solid #e9ecef;">
+            <h3 style="color: #2c3e7a; font-weight: 600; margin-bottom: 1rem;">🔄 С этим также покупают</h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+                @foreach (var product in similarProducts)
+                {
+                    var c = GetCategoryColor(product.Category);
+                    <div style="flex: 1 1 calc(25% - 1rem); min-width: 150px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff; transition: all 0.25s ease; border-left: 6px solid @c;">
+                        <div style="height: 80px; background: @c; display: flex; align-items: center; justify-content: center;">
+                            <span style="font-size: 1.2rem; color: #ffffff; font-weight: 600; opacity: 0.9;">@product.Category</span>
+                        </div>
+                        <div style="padding: 0.75rem;">
+                            <h6 style="font-weight: 600; color: #2c3e7a; margin-bottom: 0.25rem; font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@product.Name</h6>
+                            <p style="font-weight: 600; color: #2c3e7a; margin: 0; font-size: 0.85rem;">@product.Price.ToString("C")</p>
+                            <div style="display: flex; align-items: center; gap: 0.1rem; margin-top: 0.1rem;">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    if (i <= Math.Round(product.AverageRating))
+                                    {
+                                        <span style="color: #ffc107; font-size: 0.7rem;">★</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="color: #e9ecef; font-size: 0.7rem;">★</span>
+                                    }
+                                }
+                                <span style="font-size: 0.65rem; color: #6c757d; margin-left: 0.2rem;">@product.AverageRating.ToString("F1")</span>
+                            </div>
+                            <a asp-action="Details" asp-route-id="@product.Id" style="display: inline-block; margin-top: 0.25rem; background: #2c3e7a; color: #fff; border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.7rem; text-decoration: none;">Подробнее</a>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>

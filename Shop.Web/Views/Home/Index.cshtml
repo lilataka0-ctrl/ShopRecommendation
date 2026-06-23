@@ -1,0 +1,149 @@
+﻿@using Microsoft.AspNetCore.Identity
+@using Shop.Data.Models
+@using System.Security.Claims
+@using Shop.Web.Services
+@inject SignInManager<Shop.Data.Models.User> SignInManager
+@inject UserManager<Shop.Data.Models.User> UserManager
+@inject IServiceProvider ServiceProvider
+@inject RecommendationService _recommendationService
+
+@{
+    ViewData["Title"] = "Главная страница";
+
+    int cartCount = 0;
+    int favoritesCount = 0;
+    List<Product> recommendations = new List<Product>();
+
+    if (User?.Identity?.IsAuthenticated == true)
+    {
+        try
+        {
+            var cartService = ServiceProvider.GetService<CartService>();
+            if (cartService != null)
+            {
+                var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+                cartCount = await cartService.GetCartItemsCountAsync(userId);
+
+                var favoriteService = ServiceProvider.GetService<FavoriteService>();
+                if (favoriteService != null)
+                {
+                    favoritesCount = await favoriteService.GetFavoritesCountAsync(userId);
+                }
+
+                recommendations = await _recommendationService.GetSmartRecommendationsAsync(userId, 8);
+            }
+        }
+        catch { }
+    }
+
+    var categoryColors = new Dictionary<string, string>
+    {
+        { "Смартфоны", "#0078D4" },
+        { "Ноутбуки", "#7B3FAF" },
+        { "Аудио", "#FF6B00" },
+        { "Компьютерные аксессуары", "#28A745" },
+        { "Книги", "#DC3545" },
+        { "Одежда", "#E83E8C" },
+        { "Обувь", "#8B5A2B" },
+        { "Домашняя техника", "#17A2B8" },
+        { "Гаджеты", "#FFC107" },
+        { "Мониторы", "#6C757D" },
+        { "Планшеты", "#20C997" },
+        { "Сетевое оборудование", "#6610F2" },
+        { "Хранение данных", "#004085" }
+    };
+
+    string GetCategoryColor(string category)
+    {
+        return categoryColors.TryGetValue(category, out var color) ? color : "#6C757D";
+    }
+}
+
+<!-- ГЛАВНЫЙ БАННЕР -->
+<div style="text-align: center; padding: 2rem 0 1rem 0;">
+    <h1 style="color: #2c3e7a; font-size: 2.5rem; font-weight: 700;">🛍️ Добро пожаловать в магазин!</h1>
+    <p style="color: #6c757d; font-size: 1.2rem;">Умные рекомендации на основе машинного обучения</p>
+</div>
+
+<!-- БЛОК РЕКОМЕНДАЦИЙ -->
+@if (User?.Identity?.IsAuthenticated == true && recommendations.Any())
+{
+    <div style="margin-bottom: 2rem;">
+        <h2 style="color: #2c3e7a; font-weight: 600; margin-bottom: 1rem;">🎯 Рекомендуем для вас</h2>
+        <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+            @foreach (var product in recommendations)
+            {
+                var color = GetCategoryColor(product.Category);
+
+                <div style="flex: 1 1 calc(25% - 1rem); min-width: 180px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff; transition: all 0.25s ease; border-left: 6px solid @color;">
+                    <div style="height: 120px; background: @color; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 2rem; color: #ffffff; font-weight: 600; opacity: 0.9;">@product.Category</span>
+                    </div>
+                    <div style="padding: 0.75rem;">
+                        <h6 style="font-weight: 600; color: #2c3e7a; margin-bottom: 0.25rem; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@product.Name</h6>
+                        <div style="display: flex; align-items: center; gap: 0.1rem; margin: 0.2rem 0;">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                if (i <= Math.Round(product.AverageRating))
+                                {
+                                    <span style="color: #ffc107; font-size: 0.8rem;">★</span>
+                                }
+                                else
+                                {
+                                    <span style="color: #e9ecef; font-size: 0.8rem;">★</span>
+                                }
+                            }
+                            <span style="font-size: 0.7rem; color: #6c757d; margin-left: 0.2rem;">@product.AverageRating.ToString("F1")</span>
+                        </div>
+                        <p style="font-weight: 600; color: #2c3e7a; margin: 0; font-size: 0.9rem;">@product.Price.ToString("C")</p>
+                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" style="display: inline-block; margin-top: 0.25rem; background: #2c3e7a; color: #fff; border-radius: 6px; padding: 0.2rem 0.6rem; font-size: 0.75rem; text-decoration: none;">Подробнее</a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- КНОПКИ БЫСТРОГО ДОСТУПА -->
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-bottom: 2rem;">
+    <a href="/Products" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">📦 Каталог</a>
+    <a href="/Cart" style="background: #28a745; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none; position: relative;">
+        🛒 Корзина
+        @if (cartCount > 0)
+        {
+            <span style="position: absolute; top: -8px; right: -8px; background: #dc3545; color: #fff; border-radius: 50%; padding: 0.1rem 0.5rem; font-size: 0.75rem;">@cartCount</span>
+        }
+    </a>
+    <a href="/Favorites" style="border: 2px solid #dc3545; color: #dc3545; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none; position: relative;">
+        ❤️ Избранное
+        @if (favoritesCount > 0)
+        {
+            <span style="position: absolute; top: -8px; right: -8px; background: #dc3545; color: #fff; border-radius: 50%; padding: 0.1rem 0.5rem; font-size: 0.75rem;">@favoritesCount</span>
+        }
+    </a>
+</div>
+
+<!-- БЛОК АВТОРИЗАЦИИ -->
+<div style="background: #ffffff; border: 1px solid #e9ecef; border-radius: 12px; padding: 2rem; text-align: center;">
+    @if (User?.Identity?.IsAuthenticated == true)
+    {
+        <div>
+            <h4 style="color: #2c3e7a;">👋 Здравствуйте, @User.Identity.Name!</h4>
+            <p style="color: #6c757d;">Вы вошли в систему.</p>
+            <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem;">
+                <a href="/Identity/Account/Logout" style="border: 1px solid #dc3545; color: #dc3545; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">🚪 Выйти</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div>
+            <h4 style="color: #2c3e7a;">🔐 Добро пожаловать!</h4>
+            <p style="color: #6c757d;">Зарегистрируйтесь или войдите, чтобы пользоваться всеми возможностями.</p>
+            <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem;">
+                <a href="/Identity/Account/Register" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">📝 Регистрация</a>
+                <a href="/Identity/Account/Login" style="border: 1px solid #ced4da; color: #6c757d; background: transparent; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">🔑 Вход</a>
+            </div>
+        </div>
+    }
+</div>

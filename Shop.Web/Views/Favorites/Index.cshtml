@@ -1,0 +1,94 @@
+﻿@model IEnumerable<Shop.Data.Models.Product>
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
+@using Shop.Web.Services
+@inject SignInManager<Shop.Data.Models.User> SignInManager
+@inject IServiceProvider ServiceProvider
+
+@{
+    ViewData["Title"] = "Избранное";
+
+    var categoryColors = new Dictionary<string, string>
+    {
+        { "Смартфоны", "#0078D4" },
+        { "Ноутбуки", "#7B3FAF" },
+        { "Аудио", "#FF6B00" },
+        { "Компьютерные аксессуары", "#28A745" },
+        { "Книги", "#DC3545" },
+        { "Одежда", "#E83E8C" },
+        { "Обувь", "#8B5A2B" },
+        { "Домашняя техника", "#17A2B8" },
+        { "Гаджеты", "#FFC107" },
+        { "Мониторы", "#6C757D" },
+        { "Планшеты", "#20C997" },
+        { "Сетевое оборудование", "#6610F2" },
+        { "Хранение данных", "#004085" }
+    };
+
+    string GetCategoryColor(string category)
+    {
+        return categoryColors.TryGetValue(category, out var color) ? color : "#6C757D";
+    }
+}
+
+@if (TempData["Success"] != null)
+{
+    <div style="background: #d4edda; border: 1px solid #c3e6cb; border-radius: 8px; color: #155724; padding: 1rem; margin-bottom: 1rem;">
+        @TempData["Success"]
+    </div>
+}
+
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 0.5rem; border-bottom: 2px solid #e9ecef;">
+    <h1 style="color: #2c3e7a; font-weight: 700; margin: 0;">❤️ Избранное</h1>
+    <a href="/Products" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none;">📦 Перейти в каталог</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div style="background: #d1ecf1; border: 1px solid #bee5eb; border-radius: 8px; color: #0c5460; padding: 3rem; text-align: center;">
+        <h4>💔 У вас пока нет избранных товаров</h4>
+        <p>Перейдите в каталог и добавьте понравившиеся товары.</p>
+        <a href="/Products" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-decoration: none; display: inline-block; margin-top: 0.5rem;">Перейти в каталог</a>
+    </div>
+}
+else
+{
+    <div style="display: flex; flex-wrap: wrap; gap: 1.5rem;">
+        @foreach (var product in Model)
+        {
+            var color = GetCategoryColor(product.Category);
+
+            <div style="flex: 1 1 calc(33.333% - 1rem); min-width: 250px; border: 1px solid #e9ecef; border-radius: 12px; overflow: hidden; background: #ffffff; transition: all 0.25s ease; border-left: 6px solid @color;">
+                <div style="height: 120px; background: @color; display: flex; align-items: center; justify-content: center;">
+                    <span style="font-size: 2rem; color: #ffffff; font-weight: 600; opacity: 0.9;">@product.Category</span>
+                </div>
+                <div style="padding: 1.25rem;">
+                    <h5 style="font-weight: 600; color: #2c3e7a; font-size: 1.1rem; margin-bottom: 0.5rem;">@product.Name</h5>
+                    <span style="background: @color; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500;">@product.Category</span>
+                    <p style="margin-top: 0.5rem; color: #6c757d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@product.Description</p>
+                    <p style="font-size: 1.5rem; font-weight: 600; color: #2c3e7a;">@product.Price.ToString("C")</p>
+                    <div>
+                        <span style="background: #ffc107; color: #212529; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500;">⭐ @product.AverageRating.ToString("F1")</span>
+                        <span style="background: #17a2b8; color: #fff; border-radius: 6px; padding: 0.25rem 0.75rem; font-size: 0.75rem; font-weight: 500;">📦 @product.PurchaseCount покупок</span>
+                    </div>
+                </div>
+                <div style="background: #ffffff; border-top: 1px solid #e9ecef; padding: 1rem;">
+                    <div style="display: grid; gap: 0.5rem;">
+                        <a asp-controller="Products" asp-action="Details" asp-route-id="@product.Id" style="background: #2c3e7a; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; text-align: center; text-decoration: none;">Подробнее →</a>
+                        <form action="/Favorites/Remove" method="post" style="display: grid;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@product.Id" />
+                            <button type="submit" style="background: #dc3545; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; cursor: pointer; width: 100%;">💔 Удалить</button>
+                        </form>
+                        <form action="/Cart/AddToCart" method="post" style="display: grid;">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="productId" value="@product.Id" />
+                            <input type="hidden" name="quantity" value="1" />
+                            <button type="submit" style="background: #28a745; border: none; color: #fff; border-radius: 8px; padding: 0.5rem 1.25rem; font-weight: 500; cursor: pointer; width: 100%;">🛒 В корзину</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
